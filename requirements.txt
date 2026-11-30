@@ -11,3 +11,4 @@ langchain-chroma>=0.2.6,<2
 langchain-huggingface>=0.1,<2
 langchain-groq>=0.3,<2
 sentence-transformers>=3,<6
+requests>=2.32,<3

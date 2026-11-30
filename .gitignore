@@ -1,12 +1,29 @@
+# Secrets and local environment settings
 .env
 .env.*
 !.env.example
+
+# Python virtual environments
 .venv/
 venv/
+env/
+
+# Python caches and test artifacts
 __pycache__/
 *.py[cod]
 .pytest_cache/
-chroma_db*/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Generated Chroma vector databases
+/chroma_db*/
+
+# Logs and local editor settings
 *.log
+logs/
 .vscode/
 .idea/
+.DS_Store
+Thumbs.db

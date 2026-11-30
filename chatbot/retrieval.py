@@ -12,17 +12,40 @@ class Passage:
     title: str = ''
 
     @property
+    def domain(self):
+        return source_domain(self.source)
+
+    @property
     def key(self):
         return sha256((self.source + '\0' + self.text).encode()).hexdigest()
 
 def safe_source(value):
     try:
         u = urlsplit(str(value))
-        if u.scheme in ('https', 'http') and u.hostname == 'software.gknu.ac.kr' and not u.username and not u.password and u.port in (None, 80, 443):
+        if u.scheme in ('https', 'http') and u.hostname in {'software.gknu.ac.kr', 'sw.gknu.ac.kr', 'www.gknu.ac.kr'} and not u.username and not u.password and u.port in (None, 80, 443):
             return str(value)
     except ValueError:
         pass
     return ''
+
+def source_domain(url):
+    source = safe_source(url)
+    if not source:
+        return ''
+    return 'university' if urlsplit(source).hostname == 'www.gknu.ac.kr' else 'department'
+
+
+def preferred_domain(query):
+    if re.search(r'졸업(?!작품)|장학', query):
+        return ''
+    if re.search(r'학과|소프트웨어|교수|연구실|동아리|영상셀|보안셀|모바일셀|그래픽셀|VISION|전공과목|졸업작품', query, re.I):
+        return 'department'
+    if re.search(r'졸업|장학|교육과정', query):
+        return ''
+    if re.search(r'기숙사|생활관|통학|휴학|복학|등록금|수강신청|캠퍼스|대학 연혁|학교.*(연혁|소개)|도서관|학사일정|증명서', query):
+        return 'university'
+    return 'department'
+
 
 def passage(text, metadata):
     m = metadata or {}
@@ -62,7 +85,7 @@ class BM25:
                 scores[i] += idf * f * 2.5 / (f+norm)
         return [self.docs[i] for i in sorted(scores, key=lambda i: (-scores[i], i))[:k]]
 
-def rrf(rankings, k, constant=60):
+def rrf(rankings, k, constant=60, preferred=""):
     scores, docs = defaultdict(float), {}
     for ranking in rankings:
         seen = set()
@@ -72,7 +95,7 @@ def rrf(rankings, k, constant=60):
             seen.add(p.key)
             docs[p.key] = p
             scores[p.key] += 1/(constant+rank)
-    return [docs[key] for key in sorted(scores, key=lambda key: -scores[key])[:k]]
+    return [docs[key] for key in sorted(scores, key=lambda key: -scores[key] * (1.10 if preferred and docs[key].domain == preferred else 1.0))[:k]]
 
 def make_query(question, history):
     """Conservative heuristic, no extra LLM request. Not a coreference resolver."""
@@ -107,4 +130,5 @@ class Retriever:
             if self.bm25 is None:
                 raise ValueError('BM25 index not initialized; set SEARCH_MODE=hybrid')
             rankings.append(self.bm25.search(query, candidates))
-        return rrf(rankings, k)
+        preferred = preferred_domain(query)
+        return rrf(rankings, k, preferred=preferred)
