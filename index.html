@@ -1,7 +1,48 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GKNU 학과 챗봇</title><style>
-*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f3f5f8;color:#17243a;margin:0}main{max-width:780px;margin:40px auto;padding:24px}header{border-bottom:1px solid #cbd5e1;padding-bottom:16px}h1{font-size:27px;margin:0}p{color:#526078}#chat{min-height:300px;display:flex;flex-direction:column;gap:12px;margin:22px 0}.bubble{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px 18px;border-radius:14px;max-width:90%;background:white;border:1px solid #dce3ec}.user{align-self:flex-end;background:#dceafe}.assistant{align-self:flex-start}form{display:flex;gap:8px}input{flex:1;min-width:0;padding:14px;border:1px solid #aab8ca;border-radius:9px;font:inherit}button{background:#174c8a;color:white;border:0;border-radius:9px;padding:12px 18px;font:inherit;cursor:pointer}button:disabled{opacity:.5}small{display:block;margin-top:12px;color:#526078}</style></head><body><main><header><h1>국립경국대학교 소프트웨어융합학과</h1><p>학과 홈페이지 기반 AI 안내 챗봇</p></header><div id="chat" role="log" aria-live="polite"></div><form id="form"><input id="question" placeholder="학과에 대해 질문하세요" aria-label="질문" maxlength="1000" required><button id="send">전송</button></form><small>학사 일정과 요건은 반드시 공식 공지에서 재확인하세요. 질문과 최근 대화가 외부 LLM API에 전송될 수 있습니다. 개인정보는 입력하지 마세요.</small></main><script>
+*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f3f5f8;color:#17243a;margin:0}main{max-width:780px;margin:40px auto;padding:24px}header{border-bottom:1px solid #cbd5e1;padding-bottom:16px}h1{font-size:27px;margin:0}p{color:#526078}#chat{min-height:300px;display:flex;flex-direction:column;gap:12px;margin:22px 0}.bubble{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px 18px;border-radius:14px;max-width:90%;background:white;border:1px solid #dce3ec}.user{align-self:flex-end;background:#dceafe}.assistant{align-self:flex-start}form{display:flex;gap:8px}input{flex:1;min-width:0;padding:14px;border:1px solid #aab8ca;border-radius:9px;font:inherit}button{background:#174c8a;color:white;border:0;border-radius:9px;padding:12px 18px;font:inherit;cursor:pointer}button:disabled{opacity:.5}small{display:block;margin-top:12px;color:#526078}.answer-text{white-space:pre-wrap;overflow-wrap:anywhere}.sources{margin-top:15px;padding-top:10px;border-top:1px solid #e1e7ef;white-space:normal}.sources-heading{font-size:12px;font-weight:600;color:#526078;margin-bottom:7px}.source-list{display:flex;flex-wrap:wrap;gap:6px}.source-link{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:5px 9px;border:1px solid #dce3ec;border-radius:999px;text-decoration:none;color:#174c8a;background:#f8fafc;font-size:12px;line-height:1.45}.source-link:hover,.source-link:focus-visible{background:#eaf2ff;border-color:#9cbbe0}.source-title{overflow-wrap:anywhere;min-width:0}.source-arrow{flex:none;color:#64748b}details.source-more summary{font-size:12px;color:#526078;cursor:pointer;padding:8px 0 5px}.citation{font-size:.72em;vertical-align:super;text-decoration:none;color:#174c8a;margin-left:2px}.citation:hover{text-decoration:underline}.answer-text{line-height:1.65}</style></head><body><main><header><h1>국립경국대학교 소프트웨어융합학과</h1><p>학과 홈페이지 기반 AI 안내 챗봇</p></header><div id="chat" role="log" aria-live="polite"></div><form id="form"><input id="question" placeholder="학과에 대해 질문하세요" aria-label="질문" maxlength="1000" required><button id="send">전송</button></form><small>학사 일정과 요건은 반드시 공식 공지에서 재확인하세요. 질문과 최근 대화가 외부 LLM API에 전송될 수 있습니다. 개인정보는 입력하지 마세요.</small></main><script>
 const chat=document.getElementById('chat'), input=document.getElementById('question'), send=document.getElementById('send');let history=[];
 function bubble(role,text){const el=document.createElement('div');el.className='bubble '+role;el.textContent=text;chat.append(el);return el;}
-document.getElementById('form').addEventListener('submit',async e=>{e.preventDefault();const question=input.value.trim();if(!question||send.disabled)return;input.value='';send.disabled=true;bubble('user',question);const out=bubble('assistant','');let answer='',failed=false;try{const response=await fetch('/api/chat?format=sse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,history:history.slice(-8)})});if(!response.ok||!response.body)throw Error('Request failed');const reader=response.body.getReader(), decoder=new TextDecoder();let buffer='',doneEvent=false;function consume(frame){let kind='',data='';for(const line of frame.split('\n')){if(line.startsWith('event: '))kind=line.slice(7);if(line.startsWith('data: '))data=line.slice(6);}if(!data)return;const payload=JSON.parse(data);if(kind==='token'){answer+=payload.text;out.textContent=answer;}if(kind==='sources'&&payload.length){out.textContent=answer+'\n\n[검색 참고 자료]\n';for(const s of payload){const line=document.createElement('div');line.textContent='['+s.id+'] ';if(s.url){const a=document.createElement('a');a.href=s.url;a.textContent=s.title||s.url;a.target='_blank';a.rel='noopener noreferrer';line.append(a);}else line.append('원본 URL 없음');out.append(line);}}if(kind==='error'){failed=true;out.textContent=answer+'\n'+payload.message;}if(kind==='done')doneEvent=true;}
+function sourceGroups(sources){
+  const groups=new Map();
+  for(const s of sources){
+    let url;try{url=new URL(s.url);}catch{continue;}
+    if(!['https:','http:'].includes(url.protocol)||url.username||url.password||!['www.gknu.ac.kr','sw.gknu.ac.kr','software.gknu.ac.kr'].includes(url.hostname)||(url.port&&!['80','443'].includes(url.port)))continue;
+    const key=url.href, title=String(s.title||'').replace(/\s+/g,' ').trim(), university=url.hostname==='www.gknu.ac.kr';
+    if(!groups.has(key))groups.set(key,{url:key,title,university,ids:[]});
+    const g=groups.get(key);if(!g.title&&title)g.title=title;if(!g.ids.includes(s.id))g.ids.push(s.id);
+  }
+  return [...groups.values()];
+}
+function renderSources(out,answer,sources){
+  const groups=sourceGroups(sources);
+  const cited=new Set([...answer.matchAll(/\[(\d{1,8})\]/g)].map(m=>Number(m[1])));
+  const matched=groups.filter(g=>g.ids.some(i=>cited.has(i)));
+  const visible=matched.length?matched:groups.slice(0,2);
+  // Use text nodes, never model-generated HTML. Preserve invalid citation markers as text.
+  const byId=new Map();for(const g of groups)for(const id of g.ids)byId.set(id,g);
+  const body=document.createElement('div');body.className='answer-text';let last=0;
+  for(const m of answer.matchAll(/\[(\d{1,8})\]/g)){
+    body.append(document.createTextNode(answer.slice(last,m.index)));
+    const g=byId.get(Number(m[1]));
+    if(g){const a=document.createElement('a');a.className='citation';a.href=g.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=m[0];a.title=g.title||'공식 자료';body.append(a);}
+    else body.append(document.createTextNode(m[0]));
+    last=m.index+m[0].length;
+  }
+  body.append(document.createTextNode(answer.slice(last)));out.replaceChildren(body);
+  if(!visible.length)return;
+  const section=document.createElement('section');section.className='sources';section.setAttribute('aria-label','참고 자료');
+  const heading=document.createElement('div');heading.className='sources-heading';heading.textContent=matched.length?'참고 자료':'관련 검색 자료';section.append(heading);
+  function link(g){
+    const a=document.createElement('a');a.className='source-link';a.href=g.url;a.target='_blank';a.rel='noopener noreferrer';
+    const title=document.createElement('span');title.className='source-title';title.textContent=g.title||(g.university?'대학 공식 자료':'학과 공식 자료');
+    const arrow=document.createElement('span');arrow.className='source-arrow';arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');
+    a.append(title,arrow);return a;
+  }
+  function list(items){const el=document.createElement('div');el.className='source-list';items.forEach(g=>el.append(link(g)));return el;}
+  section.append(list(visible.slice(0,2)));
+  if(visible.length>2){const more=document.createElement('details');more.className='source-more';const summary=document.createElement('summary');summary.textContent='+'+(visible.length-2)+'개 더 보기';more.append(summary,list(visible.slice(2)));section.append(more);}
+  out.append(section);
+}
+document.getElementById('form').addEventListener('submit',async e=>{e.preventDefault();const question=input.value.trim();if(!question||send.disabled)return;input.value='';send.disabled=true;bubble('user',question);const out=bubble('assistant','');let answer='',failed=false;try{const response=await fetch('/api/chat?format=sse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,history:history.slice(-8)})});if(!response.ok||!response.body)throw Error('Request failed');const reader=response.body.getReader(), decoder=new TextDecoder();let buffer='',doneEvent=false;function consume(frame){let kind='',data='';for(const line of frame.split('\n')){if(line.startsWith('event: '))kind=line.slice(7);if(line.startsWith('data: '))data=line.slice(6);}if(!data)return;const payload=JSON.parse(data);if(kind==='token'){answer+=payload.text;out.textContent=answer;}if(kind==='sources'&&payload.length){out.textContent=answer;renderSources(out,answer,payload);}if(kind==='error'){failed=true;out.textContent=answer+'\n'+payload.message;}if(kind==='done')doneEvent=true;}
 while(true){const {value,done}=await reader.read();if(done){buffer+=decoder.decode();break;}buffer+=decoder.decode(value,{stream:true});let pos;while((pos=buffer.indexOf('\n\n'))>=0){consume(buffer.slice(0,pos));buffer=buffer.slice(pos+2);}}if(!doneEvent)throw Error('Interrupted');if(!failed){history.push({role:'user',content:question},{role:'assistant',content:answer.slice(0,2000)});history=history.slice(-8);}}catch{out.textContent=answer+'\n연결이 끊어졌거나 요청이 실패했습니다.';}finally{send.disabled=false;input.focus();out.scrollIntoView({block:'nearest'});}});
 </script></body></html>
